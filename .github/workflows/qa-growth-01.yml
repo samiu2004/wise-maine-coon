@@ -1,0 +1,55 @@
+name: Verify live adoption guide
+on:
+  push:
+    branches: [qa-growth-01]
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - run: npm install playwright && npx playwright install --with-deps chromium
+      - run: |
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          const {chromium}=require('playwright');
+          (async()=>{
+            const url='https://www.wisemainecoon.com/how-to-adopt-a-maine-coon.html';
+            const b=await chromium.launch();
+            try {
+              for (const width of [360,390,1366]) {
+                const mobile=width<500;
+                const p=await b.newPage({viewport:{width,height:844},isMobile:mobile,hasTouch:mobile});
+                let response;
+                for(let i=0;i<8;i++){
+                  response=await p.goto(url,{timeout:20000});
+                  if(response.ok() && await p.locator('h1').filter({hasText:'How to Adopt a Maine Coon'}).count()) break;
+                  await new Promise(r=>setTimeout(r,3000));
+                }
+                assert(response.ok());
+                assert.equal(await p.locator('link[rel=canonical]').getAttribute('href'),url);
+                const imgs=p.locator('img[src^="/images/adoption/"]');
+                assert.equal(await imgs.count(),4);
+                for(const img of await imgs.all()){
+                  await img.scrollIntoViewIfNeeded();
+                  assert(await img.getAttribute('alt'));
+                  assert(await img.getAttribute('title'));
+                }
+                await p.waitForFunction(()=>Array.from(document.querySelectorAll('img[src^="/images/adoption/"]')).every(i=>i.naturalWidth>0));
+                assert(await p.evaluate(w=>innerWidth===w&&document.documentElement.scrollWidth<=w+1,width));
+                assert(await p.locator('.table-scroll').evaluate(el=>{
+                  if(el.scrollWidth<=el.clientWidth)return true;
+                  el.scrollLeft=el.scrollWidth;
+                  return el.scrollLeft>0;
+                }));
+                const rss=await p.request.get('https://www.wisemainecoon.com/pinterest-feed.xml');
+                const feed=await rss.text();
+                assert(rss.ok()&&feed.includes(url)&&feed.includes('maine-coon-adoption-v1.jpg'));
+                const pin=await p.request.get('https://www.wisemainecoon.com/images/pinterest/maine-coon-adoption-v1.jpg');
+                assert(pin.ok()&&pin.headers()['content-type'].includes('image/jpeg'));
+                console.log('Live article and RSS verified at '+width+' px');
+                await p.close();
+              }
+            }finally{await b.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
