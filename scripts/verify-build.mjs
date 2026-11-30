@@ -7,6 +7,7 @@ const expected = ["/", "/maine-coon-litter-box-comparison.html", "/maine-coon-ca
 expected.push("/litter-box-size-checker.html");
 expected.push("/choose-maine-coon-breeder.html");
 expected.push("/are-maine-coons-hypoallergenic.html");
+expected.push("/how-to-adopt-a-maine-coon.html");
 expected.push("/is-my-cat-part-maine-coon.html", "/maine-coon-ownership-costs.html");
 expected.push("/maine-coon-vs-norwegian-forest-cat.html", "/maine-coon-vs-ragdoll.html");
 const failures = [];
