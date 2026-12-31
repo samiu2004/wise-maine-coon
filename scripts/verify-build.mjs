@@ -44,6 +44,15 @@ for (const required of ["robots.txt", "sitemap.xml", "favicon.svg", "404.html"])
 
 const sitemap = fs.readFileSync(path.join(root, "sitemap.xml"), "utf8");
 const sitemapPaths = [...sitemap.matchAll(/<loc>https:\/\/www\.wisemainecoon\.com([^<]+)<\/loc>/g)].map((match) => match[1]);
+// Imported article lastmod follows existing editorial dates; undated utility pages stay undated.
+const sitemapDates = new Map([...sitemap.matchAll(/<url><loc>https:\/\/www\.wisemainecoon\.com([^<]+)<\/loc>(?:<lastmod>([^<]+)<\/lastmod>)?<\/url>/g)].map((m) => [m[1], m[2]]));
+for (const article of content.filter((item) => item.type === "POST")) {
+  const expectedDate = (article.updated || article.published)?.slice(0, 10);
+  if (sitemapDates.get(article.path) !== expectedDate) failures.push(`Incorrect imported article lastmod: ${article.path}`);
+}
+for (const urlPath of ["/", "/litter-box-size-checker.html"]) {
+  if (sitemapDates.get(urlPath)) failures.push(`Unexpected lastmod for undated page: ${urlPath}`);
+}
 const homepage = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const publishedHtml = [];
 function collectPublicHtml(dir) {
